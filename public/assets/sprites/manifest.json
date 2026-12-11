@@ -1,0 +1,182 @@
+{
+  "makoto-naegi": [
+    "assets/sprites/makoto-naegi/01.webp",
+    "assets/sprites/makoto-naegi/02.webp",
+    "assets/sprites/makoto-naegi/03.webp",
+    "assets/sprites/makoto-naegi/04.webp"
+  ],
+  "kyoko-kirigiri": [
+    "assets/sprites/kyoko-kirigiri/01.webp",
+    "assets/sprites/kyoko-kirigiri/02.webp",
+    "assets/sprites/kyoko-kirigiri/03.webp",
+    "assets/sprites/kyoko-kirigiri/04.webp"
+  ],
+  "aoi-asahina": [
+    "assets/sprites/aoi-asahina/01.webp",
+    "assets/sprites/aoi-asahina/02.webp",
+    "assets/sprites/aoi-asahina/03.webp",
+    "assets/sprites/aoi-asahina/04.webp"
+  ],
+  "byakuya-togami": [
+    "assets/sprites/byakuya-togami/01.webp",
+    "assets/sprites/byakuya-togami/02.webp",
+    "assets/sprites/byakuya-togami/03.webp",
+    "assets/sprites/byakuya-togami/04.webp"
+  ],
+  "celestia-ludenberg": [
+    "assets/sprites/celestia-ludenberg/01.webp",
+    "assets/sprites/celestia-ludenberg/02.webp",
+    "assets/sprites/celestia-ludenberg/03.webp",
+    "assets/sprites/celestia-ludenberg/04.webp"
+  ],
+  "chihiro-fujisaki": [
+    "assets/sprites/chihiro-fujisaki/01.webp",
+    "assets/sprites/chihiro-fujisaki/02.webp",
+    "assets/sprites/chihiro-fujisaki/03.webp",
+    "assets/sprites/chihiro-fujisaki/04.webp"
+  ],
+  "mondo-owada": [
+    "assets/sprites/mondo-owada/01.webp",
+    "assets/sprites/mondo-owada/02.webp",
+    "assets/sprites/mondo-owada/03.webp",
+    "assets/sprites/mondo-owada/04.webp"
+  ],
+  "kiyotaka-ishimaru": [
+    "assets/sprites/kiyotaka-ishimaru/01.webp",
+    "assets/sprites/kiyotaka-ishimaru/02.webp",
+    "assets/sprites/kiyotaka-ishimaru/03.webp",
+    "assets/sprites/kiyotaka-ishimaru/04.webp"
+  ],
+  "sakura-ogami": [
+    "assets/sprites/sakura-ogami/01.webp",
+    "assets/sprites/sakura-ogami/02.webp",
+    "assets/sprites/sakura-ogami/03.webp",
+    "assets/sprites/sakura-ogami/04.webp"
+  ],
+  "toko-fukawa": [
+    "assets/sprites/toko-fukawa/01.webp",
+    "assets/sprites/toko-fukawa/02.webp",
+    "assets/sprites/toko-fukawa/03.webp",
+    "assets/sprites/toko-fukawa/04.webp"
+  ],
+  "hajime-hinata": [
+    "assets/sprites/hajime-hinata/01.webp",
+    "assets/sprites/hajime-hinata/02.webp",
+    "assets/sprites/hajime-hinata/03.webp",
+    "assets/sprites/hajime-hinata/04.webp"
+  ],
+  "chiaki-nanami": [
+    "assets/sprites/chiaki-nanami/01.webp",
+    "assets/sprites/chiaki-nanami/02.webp",
+    "assets/sprites/chiaki-nanami/03.webp",
+    "assets/sprites/chiaki-nanami/04.webp"
+  ],
+  "nagito-komaeda": [
+    "assets/sprites/nagito-komaeda/01.webp",
+    "assets/sprites/nagito-komaeda/02.webp",
+    "assets/sprites/nagito-komaeda/03.webp",
+    "assets/sprites/nagito-komaeda/04.webp"
+  ],
+  "gundham-tanaka": [
+    "assets/sprites/gundham-tanaka/01.webp",
+    "assets/sprites/gundham-tanaka/02.webp",
+    "assets/sprites/gundham-tanaka/03.webp",
+    "assets/sprites/gundham-tanaka/04.webp"
+  ],
+  "ibuki-mioda": [
+    "assets/sprites/ibuki-mioda/01.webp",
+    "assets/sprites/ibuki-mioda/02.webp",
+    "assets/sprites/ibuki-mioda/03.webp",
+    "assets/sprites/ibuki-mioda/04.webp"
+  ],
+  "mikan-tsumiki": [
+    "assets/sprites/mikan-tsumiki/01.webp",
+    "assets/sprites/mikan-tsumiki/02.webp",
+    "assets/sprites/mikan-tsumiki/03.webp",
+    "assets/sprites/mikan-tsumiki/04.webp"
+  ],
+  "fuyuhiko-kuzuryu": [
+    "assets/sprites/fuyuhiko-kuzuryu/01.webp",
+    "assets/sprites/fuyuhiko-kuzuryu/02.webp",
+    "assets/sprites/fuyuhiko-kuzuryu/03.webp",
+    "assets/sprites/fuyuhiko-kuzuryu/04.webp"
+  ],
+  "peko-pekoyama": [
+    "assets/sprites/peko-pekoyama/01.webp",
+    "assets/sprites/peko-pekoyama/02.webp",
+    "assets/sprites/peko-pekoyama/03.webp",
+    "assets/sprites/peko-pekoyama/04.webp"
+  ],
+  "sonia-nevermind": [
+    "assets/sprites/sonia-nevermind/01.webp",
+    "assets/sprites/sonia-nevermind/02.webp",
+    "assets/sprites/sonia-nevermind/03.webp",
+    "assets/sprites/sonia-nevermind/04.webp"
+  ],
+  "kazuichi-soda": [
+    "assets/sprites/kazuichi-soda/01.webp",
+    "assets/sprites/kazuichi-soda/02.webp",
+    "assets/sprites/kazuichi-soda/03.webp",
+    "assets/sprites/kazuichi-soda/04.webp"
+  ],
+  "kaede-akamatsu": [
+    "assets/sprites/kaede-akamatsu/01.webp",
+    "assets/sprites/kaede-akamatsu/02.webp",
+    "assets/sprites/kaede-akamatsu/03.webp",
+    "assets/sprites/kaede-akamatsu/04.webp"
+  ],
+  "shuichi-saihara": [
+    "assets/sprites/shuichi-saihara/01.webp",
+    "assets/sprites/shuichi-saihara/02.webp",
+    "assets/sprites/shuichi-saihara/03.webp",
+    "assets/sprites/shuichi-saihara/04.webp"
+  ],
+  "maki-harukawa": [
+    "assets/sprites/maki-harukawa/01.webp",
+    "assets/sprites/maki-harukawa/02.webp",
+    "assets/sprites/maki-harukawa/03.webp",
+    "assets/sprites/maki-harukawa/04.webp"
+  ],
+  "kokichi-oma": [
+    "assets/sprites/kokichi-oma/01.webp",
+    "assets/sprites/kokichi-oma/02.webp",
+    "assets/sprites/kokichi-oma/03.webp",
+    "assets/sprites/kokichi-oma/04.webp"
+  ],
+  "kaito-momota": [
+    "assets/sprites/kaito-momota/01.webp",
+    "assets/sprites/kaito-momota/02.webp",
+    "assets/sprites/kaito-momota/03.webp",
+    "assets/sprites/kaito-momota/04.webp"
+  ],
+  "himiko-yumeno": [
+    "assets/sprites/himiko-yumeno/01.webp",
+    "assets/sprites/himiko-yumeno/02.webp",
+    "assets/sprites/himiko-yumeno/03.webp",
+    "assets/sprites/himiko-yumeno/04.webp"
+  ],
+  "tenko-chabashira": [
+    "assets/sprites/tenko-chabashira/01.webp",
+    "assets/sprites/tenko-chabashira/02.webp",
+    "assets/sprites/tenko-chabashira/03.webp",
+    "assets/sprites/tenko-chabashira/04.webp"
+  ],
+  "angie-yonaga": [
+    "assets/sprites/angie-yonaga/01.webp",
+    "assets/sprites/angie-yonaga/02.webp",
+    "assets/sprites/angie-yonaga/03.webp",
+    "assets/sprites/angie-yonaga/04.webp"
+  ],
+  "rantaro-amami": [
+    "assets/sprites/rantaro-amami/01.webp",
+    "assets/sprites/rantaro-amami/02.webp",
+    "assets/sprites/rantaro-amami/03.webp",
+    "assets/sprites/rantaro-amami/04.webp"
+  ],
+  "miu-iruma": [
+    "assets/sprites/miu-iruma/01.webp",
+    "assets/sprites/miu-iruma/02.webp",
+    "assets/sprites/miu-iruma/03.webp",
+    "assets/sprites/miu-iruma/04.webp"
+  ]
+}
