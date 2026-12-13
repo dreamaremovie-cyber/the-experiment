@@ -84,6 +84,127 @@ function eventList(state) {
     </div>`).join('');
 }
 
+function keyControl(state) {
+  const keys = state.keys || [];
+  const people = state.participants.filter((p) => p.status === 'active' || p.status === 'jury');
+  const rows = keys.map((k) => {
+    const status = k.status === 'on_board' ? 'ON THE BOARD' : k.status === 'held' ? 'HELD' : k.status === 'used' ? 'USED' : 'EXPIRED';
+    return `<div class="key-tile key-tile--host ${k.status === 'used' ? 'is-used' : ''}">
+      <span class="key-tile__icon">${icon('key')}</span>
+      <div class="key-tile__body">
+        <div class="key-tile__loc">${esc(k.location || '')}</div>
+        <div class="key-tile__status">${status}${k.holder_name ? ` · ${esc(k.holder_name)}` : ''}</div>
+        ${k.used_on_name ? `<div class="key-tile__safe">${esc(k.used_on_name)} IS SAFE</div>` : ''}
+      </div>
+      ${k.status === 'held' ? `<form class="key-tile__give" data-key-give="${k.id}">
+        <select class="select" name="target" style="padding:6px 24px 6px 8px;font-size:7px">
+          ${people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}
+        </select>
+        <button class="btn btn--sm" type="submit">GIVE</button>
+      </form>` : ''}
+    </div>`;
+  }).join('');
+  return `
+    <div class="control-card__title">SAFETY KEYS <span>TOP 3 KNOW THE TIMING</span></div>
+    <div class="row wrap" style="margin-bottom:12px">
+      <button class="btn btn--red btn--sm" type="button" id="btn-spawn-key">${icon('key')} SEED A KEY</button>
+      <span class="dim mono" style="font-size:7px;letter-spacing:.1em">HOLDERS STAY SECRET UNTIL THE ROUND CLOSES</span>
+    </div>
+    ${keys.length ? `<div class="key-grid">${rows}</div>` : '<div class="empty" style="padding:14px">No key on the board. Keys surface at random; the top three always know when.</div>'}
+  `;
+}
+
+function crisisPanel(state) {
+  return `
+    <div class="control-card__title">CRISIS <span>SEVERITY 3 · THE WORST TWISTS</span></div>
+    <div class="row wrap" style="margin-bottom:10px">
+      <button class="btn btn--danger btn--sm" type="button" id="btn-crisis-random">${icon('bolt')} RELEASE A CRISIS</button>
+      <span class="dim mono" style="font-size:7px;letter-spacing:.1em">DRAWS THE ROOM TOWARD DISMISSAL</span>
+    </div>
+    <div class="field"><label for="crisis-title">TITLE</label><input class="input" id="crisis-title" maxlength="100" placeholder="THE ROOM SHRINKS" autocomplete="off"></div>
+    <div class="field"><label for="crisis-desc">DESCRIPTION</label><textarea class="textarea" id="crisis-desc" maxlength="1000" placeholder="What does the crisis force?"></textarea></div>
+    <div class="form-actions"><button class="btn btn--danger btn--sm" type="button" id="btn-crisis-custom">${icon('bolt')} TRIGGER CRISIS</button></div>
+  `;
+}
+
+function dilemmaPanel(state) {
+  const active = state.active_dilemma;
+  const current = active ? `
+    <div class="dilemma-active">
+      <div class="dilemma-active__title">${esc(active.title || 'ACTIVE DILEMMA')}</div>
+      <div class="dilemma-active__prompt">${esc(active.prompt || 'The venue must decide together.')}</div>
+      <div class="row wrap" style="margin-top:10px">
+        <button class="btn btn--sm btn--red" type="button" id="btn-dilemma-pass">THE VENUE HELD</button>
+        <button class="btn btn--sm" type="button" id="btn-dilemma-fail">THE VENUE FAILED</button>
+      </div>
+    </div>` : '<div class="dim mono" style="font-size:8px;letter-spacing:.1em;margin-bottom:10px">NO DILEMMA OPEN. THE VENUE MUST COOPERATE OR SUFFER THE CONSEQUENCE.</div>';
+  return `
+    <div class="control-card__title">DILEMMA <span>THE VENUE MUST COOPERATE</span></div>
+    ${current}
+    <div class="row wrap" style="margin-bottom:10px">
+      <button class="btn btn--gold btn--sm" type="button" id="btn-dilemma-random">${icon('dice')} OPEN A DILEMMA</button>
+    </div>
+    <div class="field"><label for="dilemma-title">TITLE</label><input class="input" id="dilemma-title" maxlength="100" placeholder="THE SHARED KEY" autocomplete="off"></div>
+    <div class="field"><label for="dilemma-desc">DESCRIPTION</label><textarea class="textarea" id="dilemma-desc" maxlength="1000" placeholder="What must the venue agree to?"></textarea></div>
+    <div class="field"><label for="dilemma-prompt">PROMPT</label><input class="input" id="dilemma-prompt" maxlength="200" placeholder="Agree on one holder or everyone takes a skull." autocomplete="off"></div>
+    <div class="form-actions"><button class="btn btn--gold btn--sm" type="button" id="btn-dilemma-custom">${icon('gavel')} OPEN CUSTOM DILEMMA</button></div>
+  `;
+}
+
+function cameraPanel(state) {
+  const cam = state.camera || {};
+  const meta = cam.meta || {};
+  const drone = cam.drone || {};
+  const missions = (cam.missions || []).filter((m) => m.status !== 'completed').slice(0, 5);
+  const locations = cam.locations || [];
+  return `
+    <div class="control-card__title">CAMERA & MISSIONS <span>${meta.enabled ? 'LIVE' : 'STANDBY'}</span></div>
+    <div class="row wrap" style="margin-bottom:12px">
+      <button class="btn btn--sm ${meta.enabled ? 'btn--gold' : 'btn--red'}" type="button" id="ctrl-cam-toggle">${icon('camera')} ${meta.enabled ? 'RELEASE CAMERA' : 'ENGAGE CAMERA'}</button>
+      <a class="btn btn--sm" href="#/camera">${icon('eye')} OPEN CAMERA MODE</a>
+    </div>
+    <div class="kv__k" style="margin-bottom:8px">DRONE POSITION · ${esc(drone.location || meta.location || 'THE ATRIUM')}</div>
+    <div class="row wrap" style="margin-bottom:12px">
+      ${locations.slice(0, 6).map((loc) => `<button class="btn btn--ghost btn--sm ${((drone.location || meta.location) === loc) ? 'is-active' : ''}" type="button" data-ctrl-drone="${esc(loc)}">${esc(loc)}</button>`).join('')}
+    </div>
+    <div class="kv__k" style="margin-bottom:8px">OPEN MISSIONS</div>
+    ${missions.length ? missions.map((m) => `<div class="mission-row">
+      <span class="mission-row__kind">${esc((m.kind || '').toUpperCase())}</span>
+      <div class="mission-row__body"><div class="mission-row__title">${esc(m.title)}</div><div class="mission-row__desc">${esc(m.description || '')}</div></div>
+      <button class="btn btn--sm" type="button" data-ctrl-mission="${m.id}">${icon('clapper')} SHOT</button>
+    </div>`).join('') : '<div class="dim mono" style="font-size:8px">No open missions.</div>'}
+  `;
+}
+
+function juryPanel(state) {
+  const jury = state.jury || {};
+  const exp = state.experiment || {};
+  if (!jury.active && exp.status !== 'jury' && !jury.finale) return '';
+  const pool = jury.pool || [];
+  return `
+    <div class="panel control-card" style="border-color:rgba(216,178,90,.35);margin-bottom:18px">
+      <div class="control-card__title">THE JURY <span>YELLOW LIGHT</span></div>
+      <div class="row wrap" style="margin-bottom:12px">
+        <span class="chip chip--gold">${pool.length} SEATED</span>
+        <span class="chip">${state.stats.active} REMAIN</span>
+        ${jury.final_two ? '<span class="chip chip--gold">FINAL TWO SET</span>' : ''}
+      </div>
+      <div class="jury-strip__names" style="margin-bottom:12px">
+        ${pool.length ? pool.map((j, i) => `<a class="jury-seat" href="#/participant/${j.id}"><span>${String(i + 1).padStart(2, '0')}</span>${esc(j.name)}</a>`).join('') : '<span class="dim mono" style="font-size:8px">No name seated yet.</span>'}
+      </div>
+      <div class="row wrap">
+        <button class="btn btn--sm ${exp.voting_open ? 'btn--ghost' : 'btn--red'}" type="button" id="btn-jury-vote">${icon('skull')} ${exp.voting_open ? 'CLOSE JURY VOTE' : 'OPEN JURY VOTE'}</button>
+        ${jury.final_two || state.stats.active <= 2 ? `<button class="btn btn--sm btn--gold" type="button" id="btn-run-finale">${icon('gavel')} RUN THE FINALE</button>` : ''}
+      </div>
+      ${jury.finale ? `<div class="jury-finale">
+        <div class="kv__k">WINNER</div>
+        <div class="jury-finale__name">${esc(jury.finale.winner_name)}</div>
+        <div class="dim mono" style="font-size:8px;letter-spacing:.1em">${esc(jury.finale.loser_name)} WAS DISMISSED BY THE JURY</div>
+      </div>` : ''}
+    </div>`;
+}
+
+
 function roster(state) {
   const people = state.participants.filter((p) => p.status !== 'eliminated');
   return `<table class="roster-table"><thead><tr><th>CONTESTANT</th><th>STATUS</th><th>MOOD</th><th>REP</th><th>SKULLS</th><th></th></tr></thead><tbody>
@@ -183,8 +304,35 @@ export function render(state) {
         <form class="form-stack" id="form-twist">
           <div class="field"><label for="twist-kind">NAME</label><input class="input" id="twist-kind" maxlength="80" placeholder="Leave blank for a random twist" autocomplete="off"></div>
           <div class="field"><label for="twist-desc">DESCRIPTION</label><textarea class="textarea" id="twist-desc" maxlength="1000" placeholder="What changes, and who will feel it?"></textarea></div>
+          <div class="field"><label for="twist-severity">SEVERITY</label>
+            <select class="select" id="twist-severity">
+              <option value="1">1 · UNSETTLING</option>
+              <option value="2" selected>2 · DANGEROUS</option>
+              <option value="3">3 · CRISIS-LEVEL</option>
+            </select>
+          </div>
           <div class="form-actions"><button class="btn btn--red btn--sm" type="submit">${icon('dice')} RELEASE TWIST</button></div>
         </form>
+      </div>
+
+      <div class="panel control-card">
+        <div class="control-card__title">CRISIS <span>SEVERITY 3 · THE WORST TWISTS</span></div>
+        ${crisisPanel(state)}
+      </div>
+
+      <div class="panel control-card">
+        <div class="control-card__title">WELFARE DILEMMA <span>THE VENUE MUST COOPERATE</span></div>
+        ${dilemmaPanel(state)}
+      </div>
+
+      <div class="panel control-card">
+        <div class="control-card__title">SAFETY KEYS <span>TOP 3 KNOW THE TIMING</span></div>
+        ${keyControl(state)}
+      </div>
+
+      <div class="panel control-card">
+        <div class="control-card__title">CAMERA & MISSIONS <span>B-ROLL</span></div>
+        ${cameraPanel(state)}
       </div>
 
       <div class="panel control-card">
@@ -210,6 +358,8 @@ export function render(state) {
         </div>
       </div>
     </div>
+
+    ${juryPanel(state)}
 
     <div class="panel control-card" style="margin-bottom:18px">
       <div class="control-card__title">TIEBREAKER <span>EVEN ROUNDS</span></div>
@@ -333,6 +483,7 @@ export function mount(root, state) {
   bindForm(root, 'form-twist', 'twist', (r) => ({
     kind: r.querySelector('#twist-kind').value.trim(),
     description: r.querySelector('#twist-desc').value.trim(),
+    severity: Number(r.querySelector('#twist-severity').value || 2),
   }), 'Twist released into the room.', ['twist-kind', 'twist-desc']);
 
   bindForm(root, 'form-event', 'event', (r) => {
@@ -343,6 +494,84 @@ export function mount(root, state) {
     }
     return { title, description: r.querySelector('#event-desc').value.trim() };
   }, 'Event started.', ['event-title', 'event-desc']);
+
+  // Safety keys
+  root.querySelector('#btn-spawn-key')?.addEventListener('click', () => {
+    simple('spawn_key', {}, 'A safety key is on the board.');
+  });
+  root.querySelectorAll('[data-key-give]').forEach((formEl) => {
+    formEl.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const target = formEl.querySelector('select[name="target"]');
+      try {
+        await store.action('give_key', { key_id: Number(formEl.dataset.keyGive), participant_id: Number(target.value) });
+        toast('The key has changed hands.', 'ok');
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+  });
+
+  // Crisis
+  root.querySelector('#btn-crisis-random')?.addEventListener('click', () => {
+    simple('crisis', {}, 'A crisis has hit the venue.');
+  });
+  root.querySelector('#btn-crisis-custom')?.addEventListener('click', () => {
+    const title = root.querySelector('#crisis-title')?.value.trim();
+    const description = root.querySelector('#crisis-desc')?.value.trim();
+    if (!title || !description) {
+      toast('Crisis title and description are required.', 'error');
+      return;
+    }
+    simple('crisis', { title, description }, 'The crisis is live.');
+  });
+
+  // Dilemma
+  root.querySelector('#btn-dilemma-random')?.addEventListener('click', () => {
+    simple('dilemma', {}, 'A dilemma is open at the venue.');
+  });
+  root.querySelector('#btn-dilemma-custom')?.addEventListener('click', () => {
+    const title = root.querySelector('#dilemma-title')?.value.trim();
+    const description = root.querySelector('#dilemma-desc')?.value.trim();
+    const prompt = root.querySelector('#dilemma-prompt')?.value.trim();
+    if (!title || !description) {
+      toast('Dilemma title and description are required.', 'error');
+      return;
+    }
+    simple('dilemma', { title, description, prompt, severity: 2 }, 'The dilemma is open.');
+  });
+  root.querySelector('#btn-dilemma-pass')?.addEventListener('click', () => {
+    simple('resolve_dilemma', { success: true, resolution: 'The venue held.' }, 'The venue held.');
+  });
+  root.querySelector('#btn-dilemma-fail')?.addEventListener('click', () => {
+    simple('resolve_dilemma', { success: false, resolution: 'The venue did not hold.' }, 'The dilemma failed.');
+  });
+
+  // Camera and missions
+  const camMeta = (state.camera && state.camera.meta) || {};
+  root.querySelector('#ctrl-cam-toggle')?.addEventListener('click', () => {
+    simple('camera', { enabled: !camMeta.enabled, mode: camMeta.mode || 'drone', location: camMeta.location || 'THE ATRIUM' }, camMeta.enabled ? 'Camera released.' : 'Camera live.');
+  });
+  root.querySelectorAll('[data-ctrl-drone]').forEach((button) => {
+    button.addEventListener('click', () => simple('drone', { location: button.dataset.ctrlDrone, moving: true }, `Drone moved to ${button.dataset.ctrlDrone}.`));
+  });
+  root.querySelectorAll('[data-ctrl-mission]').forEach((button) => {
+    button.addEventListener('click', () => simple('mission_complete', { mission_id: Number(button.dataset.ctrlMission) }, 'Mission marked as shot.'));
+  });
+
+  // Jury and finale
+  root.querySelector('#btn-jury-vote')?.addEventListener('click', () => {
+    if (exp.voting_open) simple('close_voting', {}, 'The jury vote has closed.');
+    else simple('start_voting', {}, 'The jury vote is open.');
+  });
+  root.querySelector('#btn-run-finale')?.addEventListener('click', () => {
+    confirmModal({
+      title: 'Run the finale?',
+      body: 'The jury will cast one skull each. The finalist with the most jury skulls is dismissed, and one name is left standing. This ends the experiment.',
+      confirmLabel: 'RUN THE FINALE',
+      onConfirm: () => simple('run_finale', {}, 'The jury has spoken.'),
+    });
+  });
 
   root.querySelectorAll('[data-toggle-event]').forEach((button) => {
     button.addEventListener('click', () => {

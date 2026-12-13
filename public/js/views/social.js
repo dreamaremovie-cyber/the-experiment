@@ -89,7 +89,7 @@ function sidePanel(state) {
       <div class="panel" style="margin-top:14px">
         <div class="panel__head"><span class="panel__title">THE SKULL BOARD</span><a class="section-link" href="#/voting">ALL</a></div>
         <div class="panel__body" style="padding-top:10px;padding-bottom:12px">
-          ${top.length ? top.map((p, i) => `<div class="board-top" style="margin-bottom:9px"><span class="board-top__rank">${i + 1}</span><span class="board-top__name">${esc(p.name)}</span><span class="board-top__skulls">${p.skulls} ${icon('skull')}</span></div>`).join('') : '<div class="empty" style="padding:16px 8px">No skulls yet.</div>'}
+          ${top.length ? top.map((p, i) => `<div class="board-top" style="margin-bottom:9px"><span class="board-top__rank">${i + 1}</span><span class="board-top__name">${esc(p.name)}</span><span class="board-top__skulls">${p.skulls == null ? icon('eyeoff') : `${p.skulls} ${icon('skull')}`}</span></div>`).join('') : '<div class="empty" style="padding:16px 8px">No skulls yet.</div>'}
         </div>
       </div>
       <div class="panel" style="margin-top:14px">

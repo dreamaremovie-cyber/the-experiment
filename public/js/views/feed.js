@@ -67,7 +67,7 @@ function skullWatch(state) {
     <div class="trending__item">
       <span class="trending__rank" style="color:#df5b5b">${icon('skull')}</span>
       <a class="trending__name" href="#/participant/${p.id}">${esc(p.name)}</a>
-      <span class="trending__count">${p.skulls} SKULLS</span>
+      <span class="trending__count">${p.skulls == null ? 'SEALED' : `${p.skulls} SKULLS`}</span>
     </div>`).join('');
 }
 

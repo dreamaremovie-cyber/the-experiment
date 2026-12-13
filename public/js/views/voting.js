@@ -70,7 +70,7 @@ function roundCard(state, round) {
           <div class="star-mini ${s.id === dismissedId ? 'is-dismissed' : ''}">
             <div class="star-mini__rank">${i + 1}${i === 0 ? ' · DISMISSED' : ''}</div>
             <div class="star-mini__name"><a href="#/participant/${s.id}">${esc(s.name)}</a></div>
-            <div class="star-mini__votes">${counts[s.name] || 0} SKULLS</div>
+            <div class="star-mini__votes">${counts[s.name] != null ? `${counts[s.name]} SKULLS` : 'COUNT SEALED'}</div>
           </div>`).join('')}</div>` : '<div class="empty" style="padding:18px">The board is still open.</div>'}
         ${Object.keys(counts).length ? `<div class="vote-grid">${Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([name, count]) => `<span class="vote-chip"><b>${esc(name)}</b><span>${count}</span></span>`).join('')}</div>` : ''}
       </div>
@@ -83,6 +83,40 @@ function roundCard(state, round) {
       </div>
     </div>
   </article>`;
+}
+
+function juryBlock(state) {
+  const jury = state.jury || {};
+  const exp = state.experiment || {};
+  const pool = jury.pool || [];
+  if (!jury.active && !pool.length && !jury.finale && exp.status !== 'jury') return '';
+  const finale = jury.finale;
+  return `
+    <div class="panel jury-board" style="margin-bottom:18px">
+      <div class="panel__head">
+        <span class="panel__title">${icon('gavel')} THE JURY · YELLOW LIGHT</span>
+        <span class="panel__meta">${pool.length} SEATED · ${state.stats.active} REMAIN</span>
+      </div>
+      <div class="panel__body">
+        <div class="jury-board__seats">
+          ${pool.length ? pool.map((j, i) => `<a class="jury-seat" href="#/participant/${j.id}"><span>${String(i + 1).padStart(2, '0')}</span>${esc(j.name)}</a>`).join('') : '<div class="dim mono" style="font-size:8px;letter-spacing:.1em">NO NAME SEATED YET. THE LIGHTS ARE YELLOW.</div>'}
+        </div>
+        ${finale ? `
+          <div class="hairline"></div>
+          <div class="finale-result">
+            <div class="finale-result__label">THE LAST NAME STANDING</div>
+            <div class="finale-result__name">${esc(finale.winner_name)}</div>
+            <div class="dim mono" style="font-size:8px;letter-spacing:.1em">${esc(finale.loser_name)} WAS DISMISSED BY THE JURY</div>
+          </div>
+          <div class="kv__k" style="margin:14px 0 8px">JURY SEQUENCE</div>
+          <div class="row wrap">
+            ${(finale.sequence || []).map((vote) => `<span class="jury-vote">${esc(vote.juror_name)} ${icon('arrow')} ${esc(vote.target_name)}</span>`).join('')}
+          </div>
+          <div class="row wrap" style="margin-top:12px">
+            ${(finale.counts || []).map((c) => `<span class="vote-chip"><b>${esc(c.name)}</b><span>${c.skulls}</span></span>`).join('')}
+          </div>` : ''}
+      </div>
+    </div>`;
 }
 
 export function render(state) {
@@ -106,6 +140,8 @@ export function render(state) {
     </div>
 
     ${currentTie && !currentTie.resolved ? tiebreakerBlock(state, currentTie) : ''}
+
+    ${juryBlock(state)}
 
     <div class="round-list">
       ${rounds.length ? rounds.map((round) => roundCard(state, round)).join('') : `<div class="empty"><strong>No rounds resolved.</strong>The first board has not closed yet. When it does, every name and every skull lands here.</div>`}

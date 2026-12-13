@@ -28,6 +28,13 @@ const ICONS = {
   ban: '<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',
   flag: '<path d="M5 21V4h12l-2.5 4L17 12H5"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>',
+  camera: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/><circle cx="9" cy="12" r="2.2"/>',
+  drone: '<circle cx="12" cy="12" r="3"/><path d="M4 5h4l2 4M20 5h-4l-2 4M4 19h4l2-4M20 19h-4l-2-4"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/>',
+  key: '<circle cx="8" cy="8" r="4"/><path d="m11 11 8 8M16 16l2-2M18 18l2-2"/>',
+  clapper: '<path d="M4 9h16v11H4z"/><path d="m4 9 2-4 4 1-2 3M10 6l4 0 2-3 4 1-2 3"/>',
+  gavel: '<path d="m4 20 7-7M9 4l11 11-3 3L6 7z"/><path d="m14 3 7 7"/>',
+  horn: '<path d="M4 10v4l12 5V5z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/>',
+  eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 6.2A10.9 10.9 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.4M6.5 7.5A17 17 0 0 0 2 12s3.5 6 10 6a10 10 0 0 0 4.2-.9"/><path d="M9.5 9.6A2.8 2.8 0 0 0 14.4 14"/>',
 };
 
 export function icon(name, cls = '') {
@@ -75,6 +82,8 @@ export function phaseLabel(phase) {
     tiebreaker: 'TIEBREAKER',
     results: 'RESULTS',
     jury: 'JURY STAGE',
+    jury_vote: 'JURY VOTING',
+    finale: 'THE FINALE',
     enrollment: 'ENROLLMENT',
     ended: 'ENDED',
   }[phase] || String(phase || 'SOCIAL').toUpperCase();
@@ -83,11 +92,16 @@ export function phaseLabel(phase) {
 export function experimentState(exp) {
   if (!exp) return { label: 'STANDBY', chip: 'chip--muted', live: 'is-warn' };
   if (exp.paused) return { label: 'PAUSED', chip: 'chip--gold', live: 'is-amber' };
-  if (exp.status === 'jury') return { label: 'JURY STAGE', chip: 'chip--gold', live: 'is-amber' };
-  if (exp.status === 'ended') return { label: 'ENDED', chip: 'chip--red', live: 'is-warn' };
+  if (exp.status === 'ended' || exp.phase === 'ended') return { label: 'ENDED', chip: 'chip--red', live: 'is-warn' };
+  if (exp.phase === 'finale') return { label: 'THE FINALE', chip: 'chip--gold', live: 'is-amber' };
+  if (exp.status === 'jury') return { label: 'JURY · YELLOW LIGHT', chip: 'chip--gold', live: 'is-amber' };
   if (exp.voting_open) return { label: 'VOTING OPEN', chip: 'chip--red', live: 'is-warn' };
   if (exp.tiebreaker && !exp.tiebreaker.resolved) return { label: 'TIEBREAKER', chip: 'chip--red', live: 'is-warn' };
   return { label: 'LIVE', chip: 'chip--green', live: '' };
+}
+
+export function severityLabel(severity) {
+  return { 1: 'UNSETTLING', 2: 'DANGEROUS', 3: 'CRISIS-LEVEL' }[Number(severity)] || 'DANGEROUS';
 }
 
 export function statusOf(p) {
@@ -132,6 +146,9 @@ export function chip(text, kind = '') {
 }
 
 export function skulls(n) {
+  if (n == null) {
+    return `<span class="cast-card__skulls is-sealed" title="Skull counts are sealed until the round closes">${icon('eyeoff')} <b>SEALED</b></span>`;
+  }
   return `<span class="cast-card__skulls">${icon('skull')} <b>${Number(n) || 0}</b></span>`;
 }
 

@@ -169,6 +169,62 @@ CREATE TABLE IF NOT EXISTS events (
     ended_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS safety_keys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    round_number INTEGER NOT NULL,
+    location TEXT NOT NULL DEFAULT 'THE ATRIUM',
+    status TEXT NOT NULL DEFAULT 'on_board',
+    spawned_at TEXT NOT NULL,
+    claim_due TEXT,
+    claimed_by INTEGER,
+    claimed_at TEXT,
+    holder_id INTEGER,
+    given_to INTEGER,
+    given_at TEXT,
+    used_on INTEGER,
+    revealed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS missions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'b_roll',
+    target_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'active',
+    reward TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    completed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS camera_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    content TEXT NOT NULL,
+    meta TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audience_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    handle TEXT NOT NULL UNIQUE,
+    label TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#aaa',
+    joined_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audience_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_kind TEXT NOT NULL DEFAULT 'spectator',
+    sender_id INTEGER,
+    sender_handle TEXT NOT NULL,
+    sender_name TEXT NOT NULL,
+    sender_color TEXT NOT NULL DEFAULT '#aaa',
+    content TEXT NOT NULL,
+    meta TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS memories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     participant_id INTEGER NOT NULL,
@@ -199,6 +255,7 @@ CREATE TABLE IF NOT EXISTS ai_log (
 
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
 CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
+CREATE INDEX IF NOT EXISTS idx_audience_created ON audience_messages(created_at);
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at);
 CREATE INDEX IF NOT EXISTS idx_votes_round ON votes(round_number);
 CREATE INDEX IF NOT EXISTS idx_memories_participant ON memories(participant_id, id);

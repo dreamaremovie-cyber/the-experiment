@@ -7,6 +7,8 @@ export function render(state) {
   const host = store.host;
   const stats = state.stats;
   const live = experimentState(state.experiment);
+  const room = state.room || {};
+  const roomCode = room.code || store.roomCode || '—';
   return `
   <div class="login">
     <div class="login__left">
@@ -19,7 +21,7 @@ export function render(state) {
       </div>
 
       <div class="login__hero">
-        <div class="login__eyebrow">EXPERIMENT 001 · FORMAT: STARFALLEN</div>
+        <div class="login__eyebrow">${esc(roomCode)} · FORMAT: STARFALLEN</div>
         <h1 class="login__title">THE<br><span>EXPERIMENT</span></h1>
         <div class="login__rule"></div>
         <p class="login__copy">Thirty contestants. One board. Every mind in the room is simulated with its own memories, loyalties and grudges. The public can watch. Only the host can move the board.</p>
@@ -38,7 +40,7 @@ export function render(state) {
     <div class="login__right">
       <div class="login__card">
         <div class="login__card-mark">
-          <span>HOST CLEARANCE · EXP-001</span>
+          <span>HOST CLEARANCE · ${esc(roomCode)}</span>
           <span class="live-pill ${live.live}"><span class="pulse-dot"></span>${live.label}</span>
         </div>
         ${host ? `
@@ -73,7 +75,7 @@ export function render(state) {
 
   <footer class="site-footer">
     <div class="site-footer__made">Made by <strong>Mychal and Arsema</strong></div>
-    <div class="site-footer__meta">EXPERIMENT 001 · FORMAT STARFALLEN · OBSERVER ACCESS IS ALWAYS FREE</div>
+    <div class="site-footer__meta">ROOM ${esc(roomCode)} · FORMAT STARFALLEN · OBSERVER ACCESS IS ALWAYS FREE</div>
   </footer>`;
 }
 

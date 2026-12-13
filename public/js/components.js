@@ -10,6 +10,7 @@ const NAV = [
       { route: 'home', label: 'HOME', icon: 'home', href: '#/home' },
       { route: 'participants', label: 'PARTICIPANTS', icon: 'users', href: '#/participants', count: (s) => s.stats.active },
       { route: 'social', label: 'SOCIAL HUB', icon: 'chat', href: '#/social' },
+      { route: 'audience', label: 'THE AUDIENCE', icon: 'eye', href: '#/audience', count: (s) => (s.audience ? s.audience.members.length : 0) },
       { route: 'messages', label: 'MESSAGES', icon: 'chat', href: '#/messages', hostOnly: true },
       { route: 'feed', label: 'SOCIAL FEED', icon: 'feed', href: '#/feed', count: (s) => s.posts.length },
       { route: 'relationships', label: 'RELATIONSHIPS', icon: 'network', href: '#/relationships' },
@@ -19,13 +20,14 @@ const NAV = [
     label: 'THE BOARD',
     items: [
       { route: 'control', label: 'EXPERIMENT CONTROL', icon: 'control', href: '#/control', hostOnly: true },
+      { route: 'camera', label: 'CAMERA MODE', icon: 'camera', href: '#/camera' },
       { route: 'voting', label: 'VOTING HISTORY', icon: 'skull', href: '#/voting', count: (s) => s.rounds.length },
     ],
   },
   {
     label: 'HOST',
     items: [
-      { route: 'admin', label: 'ADMINISTRATOR', icon: 'admin', href: '#/admin', hostOnly: true },
+        { route: 'admin', label: 'ADMINISTRATOR', icon: 'admin', href: '#/admin', hostOnly: true },
     ],
   },
 ];
@@ -39,10 +41,12 @@ function crumbFor(route, state, params) {
       return ['PARTICIPANTS', p ? p.name.toUpperCase() : 'DOSSIER'];
     }
     case 'social': return ['THE ROOM', 'SOCIAL HUB'];
+    case 'audience': return ['THE ROOM', 'THE AUDIENCE'];
     case 'messages': return ['THE ROOM', 'PRIVATE MESSAGES'];
     case 'feed': return ['THE ROOM', 'SOCIAL FEED'];
     case 'relationships': return ['THE ROOM', 'RELATIONSHIP NETWORK'];
     case 'control': return ['THE BOARD', 'EXPERIMENT CONTROL'];
+    case 'camera': return ['THE BOARD', 'CAMERA MODE'];
     case 'voting': return ['THE BOARD', 'VOTING HISTORY'];
     case 'admin': return ['HOST', 'ADMINISTRATOR PANEL'];
     case 'login': return ['HOST', 'CLEARANCE'];
@@ -70,9 +74,12 @@ function navMarkup(state, route) {
 
 export function shell(state, route, params, content) {
   const exp = state.experiment || {};
+  const room = state.room || {};
   const live = experimentState(exp);
   const crumbs = crumbFor(route, state, params || {});
   const host = store.host;
+  const roomCode = room.code || store.roomCode || '—';
+  const roomName = room.name || `EXPERIMENT ${String(exp.number || 1).padStart(3, '0')}`;
 
   return `
   <div class="shell">
@@ -87,10 +94,10 @@ export function shell(state, route, params, content) {
         </a>
         <div class="sidebar__experiment">
           <div class="sidebar__experiment-row">
-            <span class="sidebar__experiment-label">FORMAT</span>
-            <span class="sidebar__experiment-value">${esc((exp.format || 'STARFALLEN').toUpperCase())}</span>
+            <span class="sidebar__experiment-label">ROOM</span>
+            <span class="sidebar__experiment-value">${esc(roomCode)}</span>
           </div>
-          <div class="sidebar__experiment-name">Experiment ${String(exp.number || 1).padStart(3, '0')}</div>
+          <div class="sidebar__experiment-name" title="${esc(roomName)}">${esc(roomName)}</div>
           <div class="sidebar__experiment-meta">ROUND ${String(exp.round_number || 1).padStart(2, '0')} · ${phaseLabel(exp.phase)}</div>
         </div>
       </div>
@@ -100,6 +107,10 @@ export function shell(state, route, params, content) {
         <button class="nav__link" type="button" id="rules-btn" style="width:100%;text-align:left;background:transparent">
           ${icon('flag', 'nav__icon')}
           <span class="nav__text">THE FORMAT</span>
+        </button>
+        <button class="nav__link" type="button" id="all-rooms-btn" style="width:100%;text-align:left;background:transparent">
+          ${icon('arrow', 'nav__icon')}
+          <span class="nav__text">ALL ROOMS</span>
         </button>
       </nav>
       <div class="sidebar__bottom">
@@ -122,6 +133,7 @@ export function shell(state, route, params, content) {
           ${crumbs.map((crumb, i) => `${i ? '<span class="crumb-sep"></span>' : ''}<span class="crumb ${i === crumbs.length - 1 ? 'is-current' : ''}">${esc(crumb)}</span>`).join('')}
         </div>
         <div class="topbar__spacer"></div>
+        <span class="topbar__room" title="Room code">ROOM ${esc(roomCode)}</span>
         <span class="live-pill ${live.live}"><span class="pulse-dot"></span>${live.label}</span>
         <span class="topbar__clock" id="te-clock">--:--:--</span>
         <button class="topbar__host ${host ? 'is-host' : ''}" type="button" id="host-btn">
@@ -134,7 +146,7 @@ export function shell(state, route, params, content) {
       <footer class="site-footer">
         <div class="site-footer__made">Made by <strong>Mychal and Arsema</strong></div>
         <div class="site-footer__meta">
-          EXPERIMENT ${String(exp.number || 1).padStart(3, '0')} · FORMAT STARFALLEN · <a href="#/voting">THE BOARD</a> · <button type="button" id="footer-rules" style="background:none;border:0;color:#89909e;font:inherit;letter-spacing:inherit;padding:0">RULES</button>
+          ROOM ${esc(roomCode)} · FORMAT STARFALLEN · <a href="#/voting">THE BOARD</a> · <button type="button" id="footer-rules" style="background:none;border:0;color:#89909e;font:inherit;letter-spacing:inherit;padding:0">RULES</button>
         </div>
       </footer>
     </div>
@@ -144,6 +156,7 @@ export function shell(state, route, params, content) {
     <a href="#/home" class="${route === 'home' ? 'is-active' : ''}">${icon('home')}<span>HOME</span></a>
     <a href="#/participants" class="${route === 'participants' || route === 'profile' ? 'is-active' : ''}">${icon('users')}<span>CAST</span></a>
     <a href="#/social" class="${route === 'social' ? 'is-active' : ''}">${icon('chat')}<span>SOCIAL</span></a>
+    <a href="#/audience" class="${route === 'audience' ? 'is-active' : ''}">${icon('eye')}<span>AUDIENCE</span></a>
     <a href="#/feed" class="${route === 'feed' ? 'is-active' : ''}">${icon('feed')}<span>FEED</span></a>
     <a href="#/voting" class="${route === 'voting' ? 'is-active' : ''}">${icon('skull')}<span>BOARD</span></a>
   </div>`;
@@ -164,6 +177,7 @@ export function bindShell(root) {
   if (hostBtn) hostBtn.addEventListener('click', showHostMenu);
   root.querySelector('#rules-btn')?.addEventListener('click', () => showRules(true));
   root.querySelector('#footer-rules')?.addEventListener('click', () => showRules(true));
+  root.querySelector('#all-rooms-btn')?.addEventListener('click', () => store.leaveRoom());
 }
 
 export function showHostMenu() {
@@ -173,9 +187,11 @@ export function showHostMenu() {
   }
   const state = store.state;
   const exp = state.experiment || {};
+  const room = state.room || {};
   const body = `
     <div class="stack">
       <div class="observer-note host-note">${icon('admin')} HOST CLEARANCE ACTIVE. PRIVATE DOSSIERS, VOTES AND THOUGHTS ARE VISIBLE TO YOU.</div>
+      <div class="kv"><span class="kv__k">Room</span><span class="kv__v">${esc(room.name || 'PRIVATE ROOM')} · ${esc(room.code || store.roomCode)}</span></div>
       <div class="kv"><span class="kv__k">Experiment</span><span class="kv__v">Experiment ${String(exp.number || 1).padStart(3, '0')} · Round ${String(exp.round_number || 1).padStart(2, '0')}</span></div>
       <div class="kv"><span class="kv__k">Phase</span><span class="kv__v">${esc(phaseLabel(exp.phase))}${exp.paused ? ' · PAUSED' : ''}</span></div>
       <div class="kv"><span class="kv__k">AI mode</span><span class="kv__v">${esc(state.ai.mode)} · ${esc(state.ai.model)}</span></div>
@@ -185,6 +201,7 @@ export function showHostMenu() {
     <a class="btn btn--sm" href="#/admin">ADMIN PANEL</a>
     <a class="btn btn--sm" href="#/control">EXPERIMENT CONTROL</a>
     <button class="btn btn--sm" type="button" id="host-rules">RULES</button>
+    <button class="btn btn--sm" type="button" id="host-rooms">ALL ROOMS</button>
     <button class="btn btn--sm btn--red" type="button" id="host-logout">SIGN OUT</button>`;
   openModal({
     eyebrow: 'HOST CLEARANCE',
@@ -195,6 +212,10 @@ export function showHostMenu() {
       backdrop.querySelector('#host-rules')?.addEventListener('click', () => {
         closeModal();
         showRules(true);
+      });
+      backdrop.querySelector('#host-rooms')?.addEventListener('click', () => {
+        closeModal();
+        store.leaveRoom();
       });
       backdrop.querySelector('#host-logout')?.addEventListener('click', async () => {
         closeModal();
@@ -222,7 +243,7 @@ export function showRules(force = false) {
         <div class="rules-step">
           <div class="rules-step__n">02</div>
           <div class="rules-step__title">The Dismissal</div>
-          <div class="rules-step__text">The #1 most-skulled is dismissed immediately. The other two starfallen remain — for now.</div>
+          <div class="rules-step__text">The #1 most-skulled is dismissed immediately. Unless they hold a <strong>safety key</strong> — then the board announces they are safe and the next name falls.</div>
         </div>
         <div class="rules-step">
           <div class="rules-step__n">03</div>
@@ -232,7 +253,7 @@ export function showRules(force = false) {
         <div class="rules-step">
           <div class="rules-step__n">04</div>
           <div class="rules-step__title">The Jury</div>
-          <div class="rules-step__text">This continues until nine people remain. At nine, the skull rounds end and the survivors become the jury.</div>
+          <div class="rules-step__text">At nine, Starfallen ends and the lights turn yellow. Each jury round eliminates the most-skulled contestant, who joins the jury. At two, the jury casts one skull each — the most-voted finalist falls, and one name is left standing.</div>
         </div>
       </div>
       <div class="rules-footnote">NO TRIAL. NO DEFENSE. THE BOARD IS THE ONLY VERDICT. THE EXPERIMENT DOES NOT CARE WHO DESERVES TO SURVIVE — IT ONLY COUNTS.</div>

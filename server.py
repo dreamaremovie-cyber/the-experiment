@@ -26,7 +26,6 @@ from urllib.parse import parse_qs, urlparse
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "public"
 DATA = ROOT / "data"
-DB_PATH = DATA / "experiment.db"
 
 
 def load_env() -> None:
@@ -45,12 +44,13 @@ def load_env() -> None:
 
 load_env()
 
-from experiment.engine import Engine  # noqa: E402
+from experiment.rooms import RoomManager  # noqa: E402
 
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8000"))
 HOST_CODE = os.environ.get("HOST_CODE", "STAR").strip().upper() or "STAR"
-ENGINE = Engine(DB_PATH, HOST_CODE)
+OFFICIAL_ROOM_CODE = os.environ.get("OFFICIAL_ROOM_CODE", "MAIN").strip().upper()[:4] or "MAIN"
+ROOMS = RoomManager(DATA, HOST_CODE, OFFICIAL_ROOM_CODE)
 
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/svg+xml", ".svg")
@@ -79,6 +79,7 @@ class RateLimiter:
 
 LOGIN_LIMITER = RateLimiter(8, 300)
 ACTION_LIMITER = RateLimiter(120, 60)
+ROOM_LIMITER = RateLimiter(6, 600)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -134,8 +135,38 @@ class Handler(BaseHTTPRequestHandler):
             return header[7:].strip()
         return None
 
-    def is_host(self) -> bool:
-        return ENGINE.verify(self.auth_token())
+    def room_code(self, parsed, body: dict | None = None) -> str:
+        query = parse_qs(parsed.query)
+        code = (query.get("room") or [""])[0]
+        if not code and body:
+            code = str(body.get("room", ""))
+        if not code:
+            code = self.headers.get("X-Room", "")
+        return (code or ROOMS.official_code).strip().upper()
+
+    def is_host(self, room_code: str) -> bool:
+        return ROOMS.verify(self.auth_token(), room_code)
+
+    def require_live_room(self, parsed, body: dict | None = None):
+        """Resolve the requested room and engine, or send the right error."""
+        code = self.room_code(parsed, body)
+        room = ROOMS.get(code)
+        if room is None:
+            self.send_json({"ok": False, "error": "That room does not exist.", "code": "ROOM_NOT_FOUND"}, 404)
+            return None
+        if room.get("status") != "live":
+            self.send_json({
+                "ok": False,
+                "error": "This room has not started yet.",
+                "code": "ROOM_NOT_STARTED",
+                "room": ROOMS.public_room(room),
+            }, 409)
+            return None
+        engine = ROOMS.engine(code)
+        if engine is None:
+            self.send_json({"ok": False, "error": "The room engine is not available.", "code": "ROOM_UNAVAILABLE"}, 503)
+            return None
+        return room, engine
 
     def serve_file(self, path: Path) -> None:
         if not path.exists() or not path.is_file():
@@ -179,17 +210,49 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         try:
             if path == "/api/health":
-                self.send_json({"ok": True, "version": ENGINE.version(), "mode": ENGINE.ai.mode})
+                self.send_json({
+                    "ok": True,
+                    "version": max((engine.version() for engine in ROOMS.engines.values()), default=0),
+                    "mode": ROOMS.mode(),
+                    "official_room": ROOMS.official_code,
+                    "rooms": len(ROOMS.rooms),
+                })
+                return
+            if path == "/api/rooms":
+                self.send_json({
+                    "ok": True,
+                    "official": ROOMS.official_code,
+                    "rooms": ROOMS.list_public(),
+                })
+                return
+            if path.startswith("/api/rooms/"):
+                code = path.rsplit("/", 1)[-1].strip().upper()
+                room = ROOMS.get(code)
+                if room is None:
+                    self.send_json({"ok": False, "error": "That room does not exist.", "code": "ROOM_NOT_FOUND"}, 404)
+                    return
+                host = ROOMS.verify(self.auth_token(), code)
+                self.send_json({"ok": True, "room": ROOMS.public_room(room, host=host)})
                 return
             if path == "/api/state":
-                host = self.is_host()
-                self.send_json(ENGINE.get_state(host=host))
+                resolved = self.require_live_room(parsed)
+                if not resolved:
+                    return
+                room, engine = resolved
+                host = self.is_host(room["code"])
+                state = engine.get_state(host=host)
+                state["room"] = ROOMS.public_room(room, host=host)
+                self.send_json(state)
                 return
             if path == "/api/stream":
-                self.stream_updates()
+                self.stream_updates(parsed)
                 return
             if path.startswith("/api/dossier/"):
-                if not self.is_host():
+                resolved = self.require_live_room(parsed)
+                if not resolved:
+                    return
+                room, engine = resolved
+                if not self.is_host(room["code"]):
                     self.send_json({"ok": False, "error": "Host clearance required."}, 401)
                     return
                 try:
@@ -197,17 +260,23 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     self.send_json({"ok": False, "error": "Invalid participant."}, 400)
                     return
-                dossier = ENGINE.dossier(participant_id)
+                dossier = engine.dossier(participant_id)
                 if not dossier:
                     self.send_json({"ok": False, "error": "Participant not found."}, 404)
                     return
                 self.send_json(dossier)
                 return
             if path == "/api/host/meta":
-                if not self.is_host():
+                resolved = self.require_live_room(parsed)
+                if not resolved:
+                    return
+                room, engine = resolved
+                if not self.is_host(room["code"]):
                     self.send_json({"ok": False, "error": "Host clearance required."}, 401)
                     return
-                self.send_json(ENGINE.host_meta())
+                meta = engine.host_meta()
+                meta["room"] = ROOMS.public_room(room, host=True)
+                self.send_json(meta)
                 return
             if path.startswith("/api/"):
                 self.send_json({"ok": False, "error": "Not found."}, 404)
@@ -226,32 +295,56 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         client = self.client_address[0]
         try:
+            if path == "/api/rooms/create":
+                if not ROOM_LIMITER.allow(client):
+                    self.send_json({"ok": False, "error": "Too many rooms created. Wait a few minutes."}, 429)
+                    return
+                body = self.read_json()
+                result = ROOMS.create(body.get("name"), body.get("host_code"))
+                self.send_json(result, 200 if result.get("ok") else 400)
+                return
+            if path == "/api/rooms/start":
+                body = self.read_json()
+                code = self.room_code(parsed, body)
+                if not ROOMS.verify(self.auth_token(), code):
+                    self.send_json({"ok": False, "error": "Host clearance required for this room."}, 401)
+                    return
+                if not ACTION_LIMITER.allow(client):
+                    self.send_json({"ok": False, "error": "Too many actions. Slow down."}, 429)
+                    return
+                result = ROOMS.start(code)
+                self.send_json(result, 200 if result.get("ok") else 400)
+                return
             if path == "/api/admin/login":
                 if not LOGIN_LIMITER.allow(client):
                     self.send_json({"ok": False, "error": "Too many attempts. Wait five minutes."}, 429)
                     return
                 body = self.read_json()
-                result = ENGINE.login(str(body.get("code", "")), client)
+                result = ROOMS.login(str(body.get("code", "")), body.get("room") or ROOMS.official_code)
                 self.send_json(result, 200 if result.get("ok") else 401)
                 return
             if path == "/api/admin/logout":
-                ENGINE.logout(self.auth_token())
+                ROOMS.logout(self.auth_token())
                 self.send_json({"ok": True})
                 return
             if path == "/api/admin/action":
-                if not self.is_host():
+                body = self.read_json()
+                resolved = self.require_live_room(parsed, body)
+                if not resolved:
+                    return
+                room, engine = resolved
+                if not self.is_host(room["code"]):
                     self.send_json({"ok": False, "error": "Host clearance required."}, 401)
                     return
                 if not ACTION_LIMITER.allow(client):
                     self.send_json({"ok": False, "error": "Host action rate limit reached. Slow down."}, 429)
                     return
-                body = self.read_json()
                 action = str(body.get("action", ""))
                 payload = body.get("payload") or {}
                 if not isinstance(payload, dict):
                     self.send_json({"ok": False, "error": "payload must be an object."}, 400)
                     return
-                result = ENGINE.admin_action(action, payload)
+                result = engine.admin_action(action, payload)
                 self.send_json(result, 200 if result.get("ok") else 400)
                 return
             if path.startswith("/api/"):
@@ -267,7 +360,19 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------
     # Server-Sent Events
     # ------------------------------------------------------------------
-    def stream_updates(self) -> None:
+    def stream_updates(self, parsed) -> None:
+        code = self.room_code(parsed)
+        room = ROOMS.get(code)
+        if room is None:
+            self.send_json({"ok": False, "error": "That room does not exist.", "code": "ROOM_NOT_FOUND"}, 404)
+            return
+        if room.get("status") != "live":
+            self.send_json({"ok": False, "error": "This room has not started yet.", "code": "ROOM_NOT_STARTED"}, 409)
+            return
+        engine = ROOMS.engine(code)
+        if engine is None:
+            self.send_json({"ok": False, "error": "The room engine is not available."}, 503)
+            return
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache, no-transform")
@@ -281,10 +386,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"retry: 4000\n\n")
             self.wfile.flush()
             while time.time() - started < 300:
-                current = ENGINE.version()
+                current = engine.version()
                 if current != last:
                     last = current
-                    payload = json.dumps({"version": current}).encode("utf-8")
+                    payload = json.dumps({"version": current, "room": code}).encode("utf-8")
                     self.wfile.write(b"event: update\ndata: " + payload + b"\n\n")
                     self.wfile.flush()
                 else:
@@ -316,18 +421,18 @@ def main() -> None:
     print("")
     print("  ┌──────────────────────────────────────────────┐")
     print("  │  THE EXPERIMENT — FORMAT: STARFALLEN         │")
-    print("  │  Experiment 001 is live.                    │")
+    print("  │  The lobby is open. No room auto-starts.     │")
     print("  └──────────────────────────────────────────────┘")
     print(f"  Local:   http://127.0.0.1:{PORT}")
     print(f"  Network: http://{local_ip()}:{PORT}")
-    print(f"  Host code: {HOST_CODE}  (set HOST_CODE in .env to change)")
-    print(f"  AI mode: {ENGINE.ai.mode}  |  Database: {DB_PATH}")
+    print(f"  Official room: {ROOMS.official_code} (host code {HOST_CODE})")
+    print(f"  Data: {DATA}  |  Rooms: {len(ROOMS.rooms)}")
     print("")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nShutting down.")
-        ENGINE.running = False
+        ROOMS.stop()
         server.server_close()
 
 

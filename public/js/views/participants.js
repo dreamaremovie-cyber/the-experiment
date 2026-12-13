@@ -18,26 +18,31 @@ const GAME_SHORT = {
 /* Cast                                                               */
 /* ------------------------------------------------------------------ */
 
+function juryPoolIds() {
+  const jury = (store.state && store.state.jury) || {};
+  return new Set((jury.pool || []).map((j) => j.id));
+}
+
 function castCard(p, index) {
   const dead = p.status === 'eliminated';
-  const jury = p.status === 'jury';
+  const isJuror = juryPoolIds().has(p.id);
   const star = store.state.top_skulled.some((x) => x.id === p.id && !dead);
   return `
-    <a class="cast-card ${dead ? 'is-eliminated' : ''} ${jury ? 'is-jury' : ''}"
+    <a class="cast-card ${dead ? 'is-eliminated' : ''} ${isJuror ? 'is-jury' : ''}"
        href="#/participant/${p.id}"
-       data-status="${esc(p.status)}" data-game="${esc(p.game)}" data-name="${esc(p.name.toLowerCase())}" data-user="${esc(p.username.toLowerCase())}">
+       data-status="${esc(p.status)}" data-jury="${isJuror ? '1' : '0'}" data-game="${esc(p.game)}" data-name="${esc(p.name.toLowerCase())}" data-user="${esc(p.username.toLowerCase())}">
       <div class="cast-card__sprite">
         <span class="cast-card__number">${String(index + 1).padStart(2, '0')} / 30</span>
-        <span class="cast-card__status">${statusChip(p)}</span>
+        <span class="cast-card__status">${isJuror ? '<span class="chip chip--gold">JURY</span>' : statusChip(p)}</span>
         <img src="${esc(spriteFor(p))}" alt="${esc(p.name)}" loading="lazy" data-variant="0" data-pid="${p.id}">
-        ${dead ? `<span class="cast-card__dead"><span>DISMISSED</span></span>` : ''}
+        ${dead && !isJuror ? `<span class="cast-card__dead"><span>DISMISSED</span></span>` : ''}
       </div>
       <div class="cast-card__body">
         <div class="cast-card__name">${esc(p.name)}</div>
         <div class="cast-card__user">@${esc(p.username)} · ${esc(GAME_SHORT[p.game] || p.game)}</div>
         <div class="cast-card__title">${esc(p.title)}</div>
         <div class="cast-card__footer">
-          <span class="cast-card__mood"><i style="background:${star ? '#df5b5b' : '#c1a170'}"></i>${esc(moodLabel(p.mood))}</span>
+          <span class="cast-card__mood"><i style="background:${star ? '#df5b5b' : isJuror ? '#d8b25a' : '#c1a170'}"></i>${esc(isJuror ? 'THE JURY' : moodLabel(p.mood))}</span>
           ${skulls(p.skulls)}
         </div>
       </div>
@@ -46,7 +51,7 @@ function castCard(p, index) {
 
 export function renderCast(state) {
   const active = state.stats.active;
-  const jury = state.stats.jury;
+  const juryCount = (state.jury && state.jury.pool ? state.jury.pool.length : state.stats.jury);
   const eliminated = state.stats.eliminated;
   return `
     <div class="page-head">
@@ -57,7 +62,7 @@ export function renderCast(state) {
       </div>
       <div class="page-head__aside">
         <span class="chip chip--green">${active} ACTIVE</span>
-        <span class="chip chip--gold">${jury} JURY</span>
+        <span class="chip chip--gold">${juryCount} JURY</span>
         <span class="chip chip--red">${eliminated} DISMISSED</span>
       </div>
     </div>
@@ -99,7 +104,9 @@ function applyCastFilter(root) {
     const name = card.dataset.name || '';
     const user = card.dataset.user || '';
     let statusMatch = castFilter.status === 'all'
-      || (castFilter.status === 'active' && (status === 'active' || status === 'jury'))
+      || (castFilter.status === 'active' && status !== 'eliminated')
+      || (castFilter.status === 'jury' && card.dataset.jury === '1')
+      || (castFilter.status === 'eliminated' && status === 'eliminated' && card.dataset.jury !== '1')
       || status === castFilter.status;
     if (castFilter.status === 'active' && status === 'eliminated') statusMatch = false;
     const gameMatch = castFilter.game === 'all' || game === castFilter.game;
@@ -238,6 +245,10 @@ export function renderProfile(state, params) {
   const s = statusOf(p);
   const index = state.participants.findIndex((x) => x.id === p.id);
   const sprites = p.sprites || [];
+  const pool = (state.jury && state.jury.pool) || [];
+  const juryIndex = pool.findIndex((j) => j.id === p.id);
+  const isJuror = juryIndex >= 0;
+  const skullDisplay = p.skulls == null ? '—' : p.skulls;
 
   return `
   <div class="page-head">
@@ -249,6 +260,8 @@ export function renderProfile(state, params) {
     <div class="page-head__aside">
       ${statusChip(p)}
       ${star ? '<span class="chip chip--red">STARFALLEN</span>' : ''}
+      ${isJuror ? `<span class="chip chip--gold">JURY NUMBER ${juryIndex + 1}</span>` : ''}
+      ${(state.jury && state.jury.finale && state.jury.finale.winner_id === p.id) ? '<span class="chip chip--gold">THE LAST NAME STANDING</span>' : ''}
       <a class="btn btn--sm" href="#/participants">${icon('arrow')} ALL CAST</a>
     </div>
   </div>
@@ -279,7 +292,7 @@ export function renderProfile(state, params) {
       </div>
       <div class="profile-dossier__stats">
         <div class="profile-dossier__stat"><b>${p.reputation}</b><span>REPUTATION</span></div>
-        <div class="profile-dossier__stat"><b>${p.skulls}</b><span>SKULLS</span></div>
+        <div class="profile-dossier__stat"><b>${skullDisplay}</b><span>${p.skulls == null ? 'SKULLS SEALED' : 'SKULLS'}</span></div>
         <div class="profile-dossier__stat"><b>${Math.round((p.sociability || 0) * 100)}</b><span>SOCIABILITY</span></div>
         <div class="profile-dossier__stat"><b>${Math.round((p.activity_rate || 0) * 100)}</b><span>ACTIVITY</span></div>
       </div>
@@ -348,8 +361,8 @@ export function renderProfile(state, params) {
       <section class="panel profile-section">
         <div class="profile-section__title">THE BOARD</div>
         <div class="profile-columns">
-          <div class="kv" style="grid-template-columns:1fr"><span class="kv__k">SKULLS THIS ROUND</span><span class="kv__v">${p.skulls}</span></div>
-          <div class="kv" style="grid-template-columns:1fr"><span class="kv__k">STATUS</span><span class="kv__v">${dead ? `Dismissed in round ${p.eliminated_round || '—'}` : p.status === 'jury' ? 'Final nine · jury stage' : 'Still eligible for dismissal'}</span></div>
+          <div class="kv" style="grid-template-columns:1fr"><span class="kv__k">SKULLS THIS ROUND</span><span class="kv__v">${skullDisplay}</span></div>
+          <div class="kv" style="grid-template-columns:1fr"><span class="kv__k">STATUS</span><span class="kv__v">${state.jury && state.jury.finale && state.jury.finale.winner_id === p.id ? 'Winner · the last name standing' : isJuror ? `Jury number ${juryIndex + 1}` : dead ? `Dismissed in round ${p.eliminated_round || '—'}` : 'Still eligible for dismissal'}</span></div>
         </div>
       </section>
     </div>

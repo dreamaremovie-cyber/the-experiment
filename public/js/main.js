@@ -1,8 +1,9 @@
-/* THE EXPERIMENT — application bootstrap, router, live updates and rendering. */
+/* THE EXPERIMENT — application bootstrap, room lobby, router and live updates. */
 
 import { store } from './store.js';
-import { shell, bindShell, maybeShowRules, showRules } from './components.js';
-import { icon, toast, closeModal } from './ui.js';
+import { shell, bindShell } from './components.js';
+import { icon, toast } from './ui.js';
+import * as landing from './views/lobby.js';
 import * as home from './views/home.js';
 import * as cast from './views/participants.js';
 import * as social from './views/social.js';
@@ -10,12 +11,14 @@ import * as feed from './views/feed.js';
 import * as network from './views/relationships.js';
 import * as control from './views/control.js';
 import * as voting from './views/voting.js';
+import * as camera from './views/camera.js';
+import * as audience from './views/audience.js';
 import * as admin from './views/admin.js';
 import * as login from './views/login.js';
 
 const app = document.getElementById('app');
 
-const VALID = new Set(['home', 'participants', 'profile', 'social', 'messages', 'feed', 'relationships', 'control', 'voting', 'admin', 'login']);
+const VALID = new Set(['home', 'participants', 'profile', 'social', 'messages', 'feed', 'relationships', 'control', 'voting', 'camera', 'audience', 'admin', 'login']);
 
 let currentCleanup = null;
 let lastRouteKey = '';
@@ -25,6 +28,10 @@ let booted = false;
 let seenEliminated = new Set();
 let dismissalsPrimed = false;
 let flashLayer = null;
+let stream = null;
+let streamRoom = '';
+let lastRoomCode = '';
+let lastScreen = '';
 
 /* ------------------------------------------------------------------ */
 /* Routing                                                            */
@@ -103,6 +110,8 @@ function renderView(route, state) {
     case 'relationships': return network.render(state);
     case 'control': return control.render(state);
     case 'voting': return voting.render(state);
+    case 'camera': return camera.render(state);
+    case 'audience': return audience.render(state);
     case 'admin': return admin.render(state);
     default: return home.render(state);
   }
@@ -120,6 +129,8 @@ function mountView(route, state) {
     case 'relationships': return network.mount(app, state, route.params);
     case 'control': return control.mount(app, state, route.params);
     case 'voting': return voting.mount(app, state, route.params);
+    case 'camera': return camera.mount(app, state, route.params);
+    case 'audience': return audience.mount(app, state, route.params);
     case 'admin': return admin.mount(app, state, route.params);
     default: return undefined;
   }
@@ -132,30 +143,61 @@ function updateClock() {
   el.textContent = now.toLocaleTimeString([], { hour12: false });
 }
 
+function clearView() {
+  if (typeof currentCleanup === 'function') {
+    try { currentCleanup(); } catch (error) { /* noop */ }
+  }
+  currentCleanup = null;
+}
+
 function render(force = false) {
-  const state = store.state;
-  if (!state) {
-    if (!app.querySelector('.boot')) app.innerHTML = bootMarkup(store.loadError || 'CONNECTING TO THE ROOM', store.loadError);
-    else if (store.loadError) {
-      app.innerHTML = bootMarkup('CONNECTION LOST', store.loadError);
-      app.querySelector('#boot-retry')?.addEventListener('click', () => loadStateNow());
-    }
+  if (!store.ready) {
+    if (!app.querySelector('.boot')) app.innerHTML = bootMarkup(store.loadError || 'OPENING THE LOBBY', store.loadError);
     return;
   }
 
-  if (!force && isEditing()) {
+  if (isEditing() && !force) {
     pendingRender = true;
+    return;
+  }
+
+  const screen = store.screen;
+  const roomCode = store.roomCode;
+
+  if (screen !== 'app') {
+    const fields = captureFields();
+    const scrollY = window.scrollY;
+    clearView();
+    pendingRender = false;
+    if (screen === 'lobby') {
+      app.innerHTML = landing.renderRoomLobby();
+      currentCleanup = landing.mountRoomLobby(app) || null;
+    } else {
+      app.innerHTML = landing.renderLanding();
+      currentCleanup = landing.mountLanding(app) || null;
+    }
+    restoreFields(fields);
+    if (lastScreen !== screen || lastRoomCode !== roomCode) window.scrollTo(0, 0);
+    else if (scrollY > 0) window.scrollTo(0, scrollY);
+    lastScreen = screen;
+    lastRoomCode = roomCode;
+    lastRouteKey = '';
+    syncStream();
+    return;
+  }
+
+  const state = store.state;
+  if (!state) {
+    if (!app.querySelector('.boot')) app.innerHTML = bootMarkup('WAITING FOR THE ROOM');
     return;
   }
 
   const route = parseRoute();
   const key = routeKey(route);
   const routeChanged = key !== lastRouteKey;
+  const roomChanged = lastRoomCode !== roomCode;
 
-  if (typeof currentCleanup === 'function') {
-    try { currentCleanup(); } catch (error) { /* noop */ }
-  }
-  currentCleanup = null;
+  clearView();
 
   const fields = captureFields();
   const scrollY = window.scrollY;
@@ -173,12 +215,15 @@ function render(force = false) {
       if (view) view.style.animation = 'none';
     }
     updateClock();
-    if (routeChanged) {
+    if (routeChanged || roomChanged) {
       window.scrollTo(0, 0);
       lastRouteKey = key;
     } else if (scrollY > 0) {
       window.scrollTo(0, scrollY);
     }
+    lastScreen = screen;
+    lastRoomCode = roomCode;
+    syncStream();
   } catch (error) {
     console.error(error);
     app.innerHTML = bootMarkup('RENDER ERROR', error.message);
@@ -194,12 +239,26 @@ function render(force = false) {
 async function loadStateNow() {
   try {
     await store.loadState({ silent: Boolean(store.state) });
-    if (store.state && !booted) {
-      booted = true;
-      maybeShowRules();
-    }
+    booted = true;
   } catch (error) {
     if (!store.state) render(true);
+  }
+}
+
+async function refreshLobby() {
+  try {
+    const screen = await store.refreshLobby();
+    if (screen === 'app') render();
+  } catch (error) {
+    /* the lobby keeps its last known state */
+  }
+}
+
+async function refreshRooms() {
+  try {
+    await store.loadRooms({ silent: true });
+  } catch (error) {
+    /* landing keeps its last known state */
   }
 }
 
@@ -208,7 +267,9 @@ function scheduleLoad(delay = 700) {
   loadTimer = setTimeout(() => {
     loadTimer = null;
     if (document.hidden) return;
-    loadStateNow();
+    if (store.screen === 'app') loadStateNow();
+    else if (store.screen === 'lobby') refreshLobby();
+    else refreshRooms();
   }, delay);
 }
 
@@ -237,8 +298,8 @@ function triggerDismissal(names) {
 function detectDismissals(state) {
   const eliminated = state.participants.filter((p) => p.status === 'eliminated');
   const ids = new Set(eliminated.map((p) => p.id));
-  // The first snapshot is the baseline. Pre-existing dismissals should not
-  // replay the death flash every time the page is opened.
+  // The first snapshot of a room is the baseline. Pre-existing dismissals
+  // should not replay the death flash every time a page is opened.
   if (!dismissalsPrimed) {
     dismissalsPrimed = true;
     seenEliminated = ids;
@@ -255,10 +316,24 @@ function detectDismissals(state) {
 /* Live updates                                                       */
 /* ------------------------------------------------------------------ */
 
-function startStream() {
-  if (!('EventSource' in window)) return;
+function stopStream() {
+  if (stream) {
+    try { stream.close(); } catch (error) { /* noop */ }
+  }
+  stream = null;
+  streamRoom = '';
+}
+
+function syncStream() {
+  if (store.screen !== 'app' || !store.roomCode || !store.state || !('EventSource' in window)) {
+    stopStream();
+    return;
+  }
+  if (stream && streamRoom === store.roomCode) return;
+  stopStream();
   try {
-    const stream = new EventSource('/api/stream');
+    streamRoom = store.roomCode;
+    stream = new EventSource(`/api/stream?room=${encodeURIComponent(store.roomCode)}`);
     stream.addEventListener('update', (event) => {
       try {
         const data = JSON.parse(event.data);
@@ -275,16 +350,17 @@ function startStream() {
   }
 }
 
-let storeAnnounced = false;
-
 store.subscribe((state, meta) => {
-  if (!state) {
-    render();
-    return;
+  if (!store.ready) return;
+  if (meta && meta.type === 'state') {
+    if (lastRoomCode !== store.roomCode) {
+      dismissalsPrimed = false;
+      seenEliminated = new Set();
+    }
+    if (store.screen === 'app' && state) detectDismissals(state);
   }
-  detectDismissals(state);
   render();
-  if (!storeAnnounced && meta && meta.type === 'state') storeAnnounced = true;
+  syncStream();
 });
 
 window.addEventListener('hashchange', () => {
@@ -317,16 +393,16 @@ setInterval(() => {
 /* ------------------------------------------------------------------ */
 
 async function start() {
-  app.innerHTML = bootMarkup();
+  app.innerHTML = bootMarkup('OPENING THE LOBBY');
   try {
-    await store.loadState({ silent: false });
+    await store.boot();
     booted = true;
     render(true);
-    maybeShowRules();
-    startStream();
+    if (store.screen === 'landing') landing.maybeShowFormatIntro();
+    scheduleLoad(500);
   } catch (error) {
-    app.innerHTML = bootMarkup('CONNECTION LOST', error.message || 'The room is unreachable.');
-    app.querySelector('#boot-retry')?.addEventListener('click', loadStateNow);
+    app.innerHTML = bootMarkup('CONNECTION LOST', error.message || 'The lobby is unreachable.');
+    app.querySelector('#boot-retry')?.addEventListener('click', start);
   }
 }
 

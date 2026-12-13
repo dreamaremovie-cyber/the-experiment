@@ -53,7 +53,7 @@ function networkSvg(state) {
     const last = esc((p.name || '').split(' ').slice(-1)[0]);
     return `<a href="#/participant/${p.id}">
       <g class="node ${dead ? 'is-eliminated' : ''} ${star ? 'is-starfallen' : ''} ${tone}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
-        <title>${esc(p.name)} — @${esc(p.username)} — ${esc(p.mood)} — ${p.skulls} skulls</title>
+        <title>${esc(p.name)} — @${esc(p.username)} — ${esc(p.mood)}${p.skulls == null ? '' : ` — ${p.skulls} skulls`}</title>
         <circle class="node__ring" cx="0" cy="0" r="24"/>
         <circle class="node__bg" cx="0" cy="0" r="18"/>
         <image href="${esc(spriteFor(p))}" x="-18" y="-18" width="36" height="36" preserveAspectRatio="xMidYMin slice" clip-path="url(#sprite-clip-${p.id})"/>
